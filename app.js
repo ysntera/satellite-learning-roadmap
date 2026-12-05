@@ -82,6 +82,7 @@ const index = {
 
 // 表示中の本のカード（id → 要素）と矢印の一覧
 let card_elements = new Map();
+let lane_cards = new Map();    // "行の分野 id|本 id" → 要素（全分野の入門の本は行ごとにある）
 let edge_list = [];
 let redraw_scheduled = false;
 
@@ -234,8 +235,9 @@ function reset_all_done() {
 
 // チェックが変わったときに、カード・進捗バー・詳細パネルを更新する（表は作り直さない）
 function refresh_done_ui() {
-  card_elements.forEach((el, id) => {
-    const is_done = state.done.books.has(id);
+  // 全分野の入門に出す本は表に何枚もあるので、表の中のカードをすべて更新する
+  document.querySelectorAll("#board .card").forEach((el) => {
+    const is_done = state.done.books.has(el.dataset.id);
     el.classList.toggle("done", is_done);
     const check = el.querySelector(".card-check");
     check.setAttribute("aria-pressed", String(is_done));
@@ -254,7 +256,10 @@ function refresh_done_ui() {
 // =============================================================
 function count_progress(kind, field_id) {
   const items = kind === KIND_SKILL ? state.skills : state.books;
-  const target = field_id ? items.filter((it) => it.field === field_id) : items;
+  // 分野ごとの数には、全分野の入門に出す本（shared）も含める
+  const target = field_id
+    ? items.filter((it) => it.field === field_id || (kind === KIND_BOOK && it.shared))
+    : items;
   const done = target.filter((it) => done_set(kind).has(it.id)).length;
   return { done, total: target.length };
 }
@@ -297,7 +302,13 @@ function render_field_cards() {
       </span>
     </button>`).join("");
   container.querySelectorAll(".field-card").forEach((card) => {
-    card.addEventListener("click", () => set_field_filter(card.dataset.field));
+    card.addEventListener("click", () => {
+      set_field_filter(card.dataset.field);
+      // 共通以外の分野を選んだときは、読む順の表へ画面を移す
+      if (state.field_filter && state.field_filter !== COMMON_FIELD_ID) {
+        document.querySelector(".roadmap-section").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
   });
 }
 
@@ -569,13 +580,19 @@ function field_chip_button(field_id) {
 // =============================================================
 function visible_lanes() {
   if (!state.field_filter) return state.tracks;
-  return state.tracks.filter((t) => t.id === COMMON_FIELD_ID || t.id === state.field_filter);
+  // 選んだ分野を一番上に、共通（全体像）をその下に並べる
+  const chosen = state.tracks.filter((t) => t.id === state.field_filter);
+  const common = state.tracks.filter((t) => t.id === COMMON_FIELD_ID && t.id !== state.field_filter);
+  return [...chosen, ...common];
 }
 
 function render_board() {
   const board = document.getElementById("board");
   card_elements = new Map();
+  lane_cards = new Map();
   const parts = [];
+  // 全分野の「入門」に出す本（books.yaml の shared: true。書いた順に並べる）
+  const shared_books = state.books.filter((b) => b.shared);
 
   // 列の見出し
   parts.push('<div class="col-head col-corner" aria-hidden="true"></div>');
@@ -585,7 +602,7 @@ function render_board() {
 
   // 各分野の行
   visible_lanes().forEach((lane) => {
-    const lane_books = state.books.filter((b) => b.field === lane.id);
+    const lane_books = state.books.filter((b) => b.field === lane.id && !b.shared);
     const wanted_skills = state.skills.filter((s) => s.field === lane.id && s.books.length === 0);
     parts.push(`
       <div class="lane-head ${lane.cross ? "cross" : ""}" data-field="${escape_html(lane.id)}" style="--c:${escape_html(lane.color)}">
@@ -594,9 +611,10 @@ function render_board() {
           <span class="bar"><span class="bar-fill" style="display:block"></span></span></span>
       </div>`);
     BOOK_COLUMNS.forEach((c) => {
-      const cell_books = lane_books.filter((b) => b.level === c.id);
+      const cell_books = (c.id === "intro" ? shared_books : [])
+        .concat(lane_books.filter((b) => b.level === c.id));
       parts.push(`<div class="cell"><span class="cell-stage-label">${escape_html(c.name)}</span>
-        ${cell_books.map(book_card_html).join("") || '<div class="cell-empty">—</div>'}</div>`);
+        ${cell_books.map((b) => book_card_html(b, lane.id)).join("") || '<div class="cell-empty">—</div>'}</div>`);
     });
     // 行の下：本がまだないスキルを小さくまとめ、最後にこの分野の本を推薦するリンクを置く
     const wanted_html = wanted_skills.length
@@ -615,7 +633,9 @@ function render_board() {
 
   board.querySelectorAll(".card").forEach((el) => {
     const id = el.dataset.id;
-    card_elements.set(id, el);
+    // 同じ本が複数の行にあるときは、最初の1枚を代表にする
+    if (!card_elements.has(id)) card_elements.set(id, el);
+    lane_cards.set(`${el.dataset.lane}|${id}`, el);
     el.querySelector(".card-main").addEventListener("click", () => select_item(KIND_BOOK, id));
     el.querySelector(".card-check").addEventListener("click", () => toggle_done(KIND_BOOK, id));
   });
@@ -636,7 +656,7 @@ function skill_text_button(s) {
     title="${escape_html(STAGE_NAMES[s.stage] || "")}：詳細を見る">${escape_html(s.title)}</button>`;
 }
 
-function book_card_html(b) {
+function book_card_html(b, lane_id) {
   const color = track_color(b.field);
   const is_done = state.done.books.has(b.id);
   let tags = "";
@@ -656,7 +676,7 @@ function book_card_html(b) {
     : "";
 
   return `
-    <div class="card ${is_done ? "done" : ""}" data-id="${escape_html(b.id)}" style="--c:${escape_html(color)}">
+    <div class="card ${is_done ? "done" : ""}" data-id="${escape_html(b.id)}" data-lane="${escape_html(lane_id)}" style="--c:${escape_html(color)}">
       <button type="button" class="card-main" aria-label="${escape_html(b.title)} の詳細を見る">
         <span class="card-title">${escape_html(b.title)}</span>
         <span class="card-sub">${escape_html([b.author, b.year].filter(Boolean).join("／"))}</span>
@@ -687,11 +707,14 @@ function build_edges() {
   return pairs
     .filter(([from, to]) => card_elements.has(from) && card_elements.has(to))
     .map(([from, to]) => {
-      const from_field = index.book.get(from).field;
-      const to_field = index.book.get(to).field;
-      const cross = from_field !== to_field;
-      const from_common = cross && from_field === COMMON_FIELD_ID;
-      return { from, to, cross, from_common, color: track_color(to_field) };
+      const to_el = card_elements.get(to);
+      const to_lane = to_el.dataset.lane;
+      // 全分野の入門にある本は、行き先と同じ行にあるカードから矢印を出す
+      const from_el = lane_cards.get(`${to_lane}|${from}`) || card_elements.get(from);
+      const from_lane = from_el.dataset.lane;
+      const cross = from_lane !== to_lane;
+      const from_common = cross && from_lane === COMMON_FIELD_ID;
+      return { from, to, from_el, to_el, cross, from_common, color: track_color(index.book.get(to).field) };
     });
 }
 
@@ -743,8 +766,8 @@ function draw_edges() {
   const board_rect = board.getBoundingClientRect();
 
   layer.innerHTML = edge_list.map((e, i) => {
-    const s = card_box(card_elements.get(e.from), board_rect);
-    const t = card_box(card_elements.get(e.to), board_rect);
+    const s = card_box(e.from_el, board_rect);
+    const t = card_box(e.to_el, board_rect);
     const classes = ["edge", e.cross ? "cross" : "", e.from_common ? "from-common" : ""].join(" ");
     return `<path class="${classes}" data-i="${i}" d="${edge_path(s, t)}" marker-end="url(#arrow)"
       style="--hl:${escape_html(e.color)}"></path>`;
@@ -763,15 +786,14 @@ function apply_highlight() {
     path.classList.toggle("dim", Boolean(selected_id && !hit));
     if (hit) related.add(e.from === selected_id ? e.to : e.from);
   });
-  card_elements.forEach((el, id) => {
-    el.classList.toggle("selected", id === selected_id);
-    el.classList.toggle("related", related.has(id));
-  });
   // スキルを選んでいるときは、そのスキルの本に印を付ける
   if (state.selected?.kind === KIND_SKILL) {
-    const skill = index.skill.get(state.selected.id);
-    skill?.books.forEach((id) => card_elements.get(id)?.classList.add("related"));
+    index.skill.get(state.selected.id)?.books.forEach((id) => related.add(id));
   }
+  document.querySelectorAll("#board .card").forEach((el) => {
+    el.classList.toggle("selected", el.dataset.id === selected_id);
+    el.classList.toggle("related", related.has(el.dataset.id));
+  });
 }
 
 // =============================================================

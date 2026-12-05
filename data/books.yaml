@@ -12,6 +12,8 @@
 # - next      : この本の次に読むとよい本の id（読む順の矢印になる）
 # - note      : ひとこと
 # - candidate : true なら「候補」（調べて挙げただけで、チームで確定していない）
+# - shared    : true なら、すべての分野の「入門」の列に出す（field は common にしておく）
+#               矢印は、行き先の本と同じ行にあるカードから出る
 
 # ---------------- 共通（衛星開発の全体像） ----------------
 - id: e-de-wakaru
@@ -22,10 +24,10 @@
   url: "https://ci.nii.ac.jp/books/search?q=%E7%B5%B5%E3%81%A7%E3%82%8F%E3%81%8B%E3%82%8B%E5%AE%87%E5%AE%99%E9%96%8B%E7%99%BA%E3%81%AE%E6%8A%80%E8%A1%93"
   type: book
   field: common
-  level: intro
+  level: basic
   lang: ja
-  next: [tsukuru]
-  note: 図が多く、最初に読む読み物向き
+  next: []
+  note: 図が多い読み物。入門の3冊と並行して読んでもよい
   candidate: true
 
 - id: tsukuru
@@ -38,8 +40,39 @@
   field: common
   level: intro
   lang: ja
-  next: [cansat, kida, uchukogaku, netsu, patel, eickhoff]
+  shared: true
+  next: [kida, cansat, patel, netsu, kousetsu, eickhoff, musen, rikigaku, ma-handbook, uchukogaku]
   note: 超小型衛星の企画から運用までを1冊で見渡せる。最初の1冊に
+  candidate: true
+
+- id: toragi-satellite
+  title: トランジスタ技術 2020年6月号 特集「宇宙大実験！人工衛星の製作」
+  author: トランジスタ技術編集部 編
+  publisher: CQ出版社
+  year: 2020
+  url: "https://cc.cqpub.co.jp/lib/system/doclib_item/1270/"
+  type: book
+  field: common
+  level: intro
+  lang: ja
+  shared: true
+  next: [kida, cansat, patel, netsu, kousetsu, eickhoff, musen, rikigaku, ma-handbook, uchukogaku]
+  note: CubeSat の電源・通信・データ処理・姿勢制御を電子回路の目線で解説。PDF版（900円）もある
+  candidate: true
+
+- id: rymansat
+  title: "#趣味で作る人工衛星"
+  author: リーマンサット・プロジェクト 編
+  publisher: オーム社
+  year: 2023
+  url: "https://ndlsearch.ndl.go.jp/books/R100000002-I032748696"
+  type: book
+  field: common
+  level: intro
+  lang: ja
+  shared: true
+  next: [kida, cansat, patel, netsu, kousetsu, eickhoff, musen, rikigaku, ma-handbook, uchukogaku]
+  note: 会社員チームが衛星RSP-01を開発・運用した流れを、各系の開発・審査・運用まで紹介
   candidate: true
 
 - id: cansat
@@ -50,7 +83,7 @@
   url: "https://ci.nii.ac.jp/ncid/BB16456047"
   type: book
   field: common
-  level: intro
+  level: basic
   lang: ja
   next: [kida]
   note: 小さな実例で、設計・製作・試験の進め方を学べる
@@ -64,7 +97,7 @@
   url: "https://ci.nii.ac.jp/books/search?q=%E3%83%9E%E3%82%A4%E3%82%AF%E3%83%AD%E3%82%B5%E3%83%83%E3%83%88%E9%96%8B%E7%99%BA%E5%85%A5%E9%96%80"
   type: book
   field: common
-  level: intro
+  level: basic
   lang: ja
   next: [kida]
   note: 大学チームによる開発の記録
@@ -78,7 +111,7 @@
   url: "https://ci.nii.ac.jp/books/search?q=%E3%81%82%E3%81%AA%E3%81%9F%E3%81%AE%E8%B6%85%E5%B0%8F%E5%9E%8B%E8%A1%9B%E6%98%9F%E3%82%92%E4%BD%9C%E3%81%A3%E3%81%A6%E3%81%BF%E3%81%BE%E3%81%9B%E3%82%93%E3%81%8B"
   type: book
   field: common
-  level: intro
+  level: basic
   lang: ja
   next: [kida]
   note: Ver.1.1。設計・製作から運用まで
@@ -195,7 +228,7 @@
   url: "https://ci.nii.ac.jp/books/search?q=%E8%A7%A3%E8%AA%AC%E3%83%BB%E7%84%A1%E7%B7%9A%E5%B7%A5%E5%AD%A6"
   type: book
   field: comm
-  level: intro
+  level: basic
   lang: ja
   next: [toyoshima]
   note: 資格試験用。電波法は総務省の最新情報も確認する
@@ -309,7 +342,7 @@
   url: "https://ci.nii.ac.jp/books/search?q=%E5%AE%87%E5%AE%99%E6%8E%A2%E6%9F%BB%E6%A9%9F%E3%81%AF%E3%82%8B%E3%81%8B%E3%81%AA%E3%82%8B%E6%97%85%E8%B7%AF%E3%81%B8"
   type: book
   field: system
-  level: intro
+  level: basic
   lang: ja
   next: [ma-handbook]
   note: ミッションをどう実現するかの読み物
@@ -323,7 +356,7 @@
   url: "https://ma.unisec.jp/wp-content/uploads/2025/03/ma_handbook_ver4.0.pdf"
   type: handbook
   field: system
-  level: intro
+  level: basic
   lang: ja
   free: true
   next: [nasa-se, soa]
